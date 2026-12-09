@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Routine Planner</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202938;background:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;padding:22px}header{max-width:1500px;margin:0 auto 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:25px;margin:0}header p{margin:4px 0 0;color:#718096;font-size:13px}
+main{max-width:1500px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.panel{background:white;border:1px solid #e5eaf1;border-radius:16px;padding:15px;box-shadow:0 4px 16px #2538580b}
+.calendar-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;max-width:100%}.calendar{display:grid;grid-template-columns:56px repeat(7,minmax(92px,1fr));grid-template-rows:42px repeat(18,58px);grid-auto-flow:row;min-width:720px;gap:3px;position:relative}
+.head,.time,.slot{border-radius:7px}.head{height:42px;display:grid;place-items:center;background:#f0f3f8;font-weight:650}.head.sun{color:#c34c58}.head.sat{color:#3973b8}
+.time{height:58px;display:flex;justify-content:center;align-items:flex-start;padding-top:5px;color:#8490a1;font-size:11px}
+.slot{height:58px;background:#f7f9fc;border:1px solid transparent;display:flex;align-items:stretch;padding:2px;cursor:pointer;min-width:0;grid-row:auto}
+.slot:hover{border-color:#91a9d1;background:#f1f5fb}.event{width:100%;height:100%;min-height:0;box-sizing:border-box;border:0;border-radius:5px;text-align:left;padding:5px;font-size:12px;font-weight:650;overflow-wrap:anywhere;cursor:pointer;color:#263247;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;overflow:hidden}
+.event small{display:block;font-size:10px;font-weight:500;opacity:.75;margin-top:3px}
+.form h2{font-size:17px;margin:0 0 14px}.field{margin-bottom:12px}.field label{display:block;font-size:12px;font-weight:650;color:#667085;margin-bottom:5px}
+input,select{width:100%;padding:10px;border:1px solid #d9e0ea;border-radius:8px;background:white;font:inherit;font-size:14px}
+.colors{display:flex;gap:8px;flex-wrap:wrap}.swatch{width:30px;height:30px;border-radius:8px;border:2px solid transparent;cursor:pointer}.swatch.active{outline:2px solid #52647d;outline-offset:2px}
+button{font:inherit;cursor:pointer}.primary,.secondary,.danger{border:0;border-radius:9px;padding:10px 13px;font-weight:650}.primary{background:#315f9f;color:white;flex:1}.secondary{background:#edf1f6;color:#334155}.danger{background:#fff0f0;color:#b42332}
+.actions{display:flex;gap:8px}.hint{font-size:12px;color:#7b8798;line-height:1.5;margin:12px 0 0}.status{font-size:12px;color:#64748b;min-height:18px;margin-bottom:9px}
+.count{font-size:12px;color:#748094;margin-top:15px}
+@media(max-width:1100px){body{padding:12px}main{grid-template-columns:1fr}.form{order:2}header{align-items:flex-start}h1{font-size:21px}}
+@media (pointer:coarse){
+  .slot{min-height:58px}
+  .event{touch-action:manipulation;padding:7px;font-size:13px}
+  .swatch,.menu-action,.primary,.secondary,.danger{min-height:42px}
+}
+@supports(padding:max(0px)){
+  body{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+.menu-backdrop{position:fixed;inset:0;background:#17203366;display:flex;align-items:center;justify-content:center;padding:18px;z-index:50}
+.menu-backdrop[hidden],.menu-subpanel[hidden]{display:none}
+.detail-menu{width:min(100%,390px);background:white;border-radius:16px;padding:18px;box-shadow:0 18px 60px #17203340}
+.menu-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.menu-top h2{font-size:18px;margin:0}.menu-top p{font-size:12px;color:#718096;margin:5px 0 14px}
+.menu-actions{display:grid;gap:8px}.menu-action{border:1px solid #e1e7ef;background:#f8fafc;border-radius:10px;padding:13px;text-align:left;font-weight:650;color:#293548}.menu-action.delete-choice{color:#b42332;background:#fff6f6}
+.menu-subpanel{margin-top:12px;padding:12px;background:#f5f7fb;border-radius:10px}.menu-subpanel label,.menu-subpanel p{display:block;font-size:12px;color:#667085;margin:0 0 7px}.menu-subpanel .primary{margin-top:9px;width:100%}
+.event{touch-action:pan-x;user-select:none;-webkit-user-select:none}
+</style>
+</head>
+<body>
+<header><div><h1>Weekly Routine</h1><p>MY WEEKLY PLANNER · 週間ルーティン</p></div><button class="secondary" id="clearAll">全予定を削除</button></header>
+<main>
+<section class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><strong>週間スケジュール</strong><span style="font-size:12px;color:#7b8798">6:00 — 24:00</span></div>
+  <div class="calendar-wrap"><div class="calendar" id="calendar"></div></div>
+  <div class="count" id="count"></div>
+  <p class="hint">空いているマスをクリックすると予定を追加できます。予定ブロックは時間の長さに合わせて縦に伸びます。タップで編集、長押しで詳細メニューが開きます。iPadでは曜日部分を左右にスワイプして表示できます。空きマスはタップでも予定を追加できます。</p>
+</section>
+<aside class="panel form">
+  <h2 id="formTitle">予定を追加</h2><div class="status" id="status">空いているマスを選択してください。</div>
+  <form id="eventForm">
+    <div class="field"><label for="eventName">予定の名前</label><input id="eventName" maxlength="60" placeholder="例：資格の勉強" required></div>
+    <div class="field"><label for="eventDay">曜日</label><select id="eventDay"><option value="0">月曜日</option><option value="1">火曜日</option><option value="2">水曜日</option><option value="3">木曜日</option><option value="4">金曜日</option><option value="5">土曜日</option><option value="6">日曜日</option></select></div>
+    <div class="field"><label for="eventStart">開始時間</label><select id="eventStart"></select></div>
+    <div class="field"><label for="eventEnd">終了時間</label><select id="eventEnd"></select></div>
+    <div class="field"><label>ブロックの色</label><div class="colors" id="colors"></div></div>
+    <div class="actions"><button class="primary" type="submit" id="saveBtn">予定を追加</button><button class="danger" type="button" id="deleteBtn" hidden>削除</button></div>
+    <button class="secondary" type="button" id="cancelBtn" style="width:100%;margin-top:8px">入力をリセット</button>
+  </form>
+  <p class="hint">予定はこのブラウザに自動保存されます。同じブラウザで開くと続きから使えます。</p>
+</aside>
+</main>
+<div class="menu-backdrop" id="detailBackdrop" hidden>
+  <section class="detail-menu" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="menu-top"><div><h2 id="detailTitle">予定の詳細</h2><p id="detailMeta"></p></div><button class="secondary" id="closeDetail" type="button">閉じる</button></div>
+    <div class="menu-actions">
+      <button type="button" class="menu-action" id="renameChoice">✏️ 名前を変更</button>
+      <button type="button" class="menu-action" id="colorChoice">🎨 色を変更</button>
+      <button type="button" class="menu-action delete-choice" id="deleteChoice">🗑️ 予定を削除</button>
+    </div>
+    <div id="renamePanel" class="menu-subpanel" hidden>
+      <label for="renameInput">新しい予定名</label><input id="renameInput" maxlength="60">
+      <button type="button" class="primary" id="saveRename">名前を保存</button>
+    </div>
+    <div id="colorPanel" class="menu-subpanel" hidden>
+      <p>変更する色を選んでください</p><div class="colors" id="detailColors"></div>
+    </div>
+  </section>
+</div>
+<script>
+const days=["月","火","水","木","金","土","日"];
+const palette=["#dceaff","#ddf3e4","#fff0c2","#fce0e8","#eae0ff","#e5e7eb","#ffdfc7","#d5f2f1"];
+let events=[];let selectedId=null;let selectedColor=palette[0];
+const $=id=>document.getElementById(id);
+function load(){try{events=JSON.parse(localStorage.getItem("weeklyRoutineEvents")||"[]");if(!Array.isArray(events))events=[];}catch{events=[];}}
+function persist(){localStorage.setItem("weeklyRoutineEvents",JSON.stringify(events));render();}
+function timeOptions(){for(let h=6;h<=24;h++){for(const id of ["eventStart","eventEnd"]){const o=document.createElement("option");o.value=h;o.textContent=String(h).padStart(2,"0")+":00";$(id).append(o);}}$("eventStart").value="9";$("eventEnd").value="10";}
+function renderColors(){const root=$("colors");root.innerHTML="";palette.forEach(c=>{const b=document.createElement("button");b.type="button";b.className="swatch"+(selectedColor===c?" active":"");b.style.background=c;b.setAttribute("aria-label","色を選択");b.addEventListener("click",()=>{selectedColor=c;renderColors();});root.append(b);});}
+function render(){
+ const root=$("calendar");root.innerHTML="";
+ const corner=document.createElement("div");corner.className="head";corner.textContent="時間";corner.style.gridColumn="1";corner.style.gridRow="1";root.append(corner);
+ days.forEach((d,i)=>{const e=document.createElement("div");e.className="head "+(i===5?"sat":i===6?"sun":"");e.textContent=d;e.style.gridColumn=String(i+2);e.style.gridRow="1";root.append(e);});
+
+ // Time labels and empty hourly cells occupy fixed one-hour grid rows.
+ for(let h=6;h<24;h++){
+   const row=h-5;
+   const t=document.createElement("div");t.className="time";t.textContent=String(h).padStart(2,"0")+":00";t.style.gridColumn="1";t.style.gridRow=String(row+1);root.append(t);
+   days.forEach((d,day)=>{
+     const covered=events.some(ev=>ev.day===day&&h>=ev.start&&h<ev.end);
+     if(covered)return;
+     const slot=document.createElement("div");slot.className="slot";slot.title=d+"曜日 "+h+":00";slot.style.gridColumn=String(day+2);slot.style.gridRow=String(row+1);
+     let pressTimer=null,longPressed=false;
+     const startPress=()=>{
+       longPressed=false;
+       pressTimer=setTimeout(()=>{
+         longPressed=true;
+         newEvent(day,h);
+         $("status").textContent=days[day]+"曜日 "+String(h).padStart(2,"0")+":00〜"+String(h+1).padStart(2,"0")+":00 の1時間ブロックを追加できます。";
+       },550);
+     };
+     const cancelPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+     slot.addEventListener("pointerdown",startPress);
+     slot.addEventListener("pointerup",cancelPress);
+     slot.addEventListener("pointerleave",cancelPress);
+     slot.addEventListener("pointercancel",cancelPress);
+     slot.addEventListener("click",()=>{if(!longPressed)newEvent(day,h);});
+     slot.addEventListener("contextmenu",e=>{e.preventDefault();newEvent(day,h);});
+     root.append(slot);
+   });
+ }
+
+ // Each event spans exactly as many hourly rows as its duration.
+ events.forEach(ev=>{
+   const duration=Math.max(1,Math.min(18,ev.end-ev.start));
+   const block=document.createElement("button");block.type="button";block.className="event";
+   block.style.background=ev.color;
+   block.style.gridColumn=String(ev.day+2);
+   block.style.gridRow=(ev.start-5+1)+" / span "+duration;
+   block.title=ev.name+" · "+String(ev.start).padStart(2,"0")+":00〜"+String(ev.end).padStart(2,"0")+":00";
+   block.append(document.createTextNode(ev.name));
+   const sm=document.createElement("small");sm.textContent=String(ev.start).padStart(2,"0")+":00–"+String(ev.end).padStart(2,"0")+":00";block.append(sm);
+   let pressTimer=null,longPressed=false;
+   block.addEventListener("pointerdown",()=>{longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;showDetail(ev.id);},550);});
+   const cancelEventPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+   block.addEventListener("pointerup",cancelEventPress);
+   block.addEventListener("pointerleave",cancelEventPress);
+   block.addEventListener("pointercancel",cancelEventPress);
+   block.addEventListener("click",e=>{e.stopPropagation();if(!longPressed)edit(ev.id);});
+   block.addEventListener("contextmenu",e=>{e.preventDefault();showDetail(ev.id);});
+   root.append(block);
+ });
+ $("count").textContent="登録済み："+events.length+" 件";
+}
+function newEvent(day,h){selectedId=null;$("formTitle").textContent="予定を追加";$("saveBtn").textContent="予定を追加";$("deleteBtn").hidden=true;$("eventName").value="";$("eventDay").value=day;$("eventStart").value=h;$("eventEnd").value=Math.min(h+1,24);selectedColor=palette[0];$("status").textContent=days[day]+"曜日 "+String(h).padStart(2,"0")+":00 から予定を作成";renderColors();$("eventName").focus();}
+function edit(id){const ev=events.find(e=>e.id===id);if(!ev)return;selectedId=id;$("formTitle").textContent="予定を編集";$("saveBtn").textContent="変更を保存";$("deleteBtn").hidden=false;$("eventName").value=ev.name;$("eventDay").value=ev.day;$("eventStart").value=ev.start;$("eventEnd").value=ev.end;selectedColor=ev.color;$("status").textContent="選択した予定を編集中です。";renderColors();}
+function reset(){selectedId=null;$("formTitle").textContent="予定を追加";$("saveBtn").textContent="予定を追加";$("deleteBtn").hidden=true;$("eventForm").reset();$("eventStart").value="9";$("eventEnd").value="10";selectedColor=palette[0];$("status").textContent="空いているマスを選択してください。";renderColors();}
+$("eventForm").addEventListener("submit",e=>{e.preventDefault();const name=$("eventName").value.trim(),day=Number($("eventDay").value),start=Number($("eventStart").value),end=Number($("eventEnd").value);if(!name)return;if(end<=start){$("status").textContent="終了時間は開始時間より後にしてください。";return;}
+ const item={id:selectedId||String(Date.now())+Math.random(),name,day,start,end,color:selectedColor};
+ if(selectedId)events=events.map(x=>x.id===selectedId?item:x);else events.push(item);
+ persist();reset();$("status").textContent="保存しました。";
+});
+$("deleteBtn").addEventListener("click",()=>{if(!selectedId)return;events=events.filter(e=>e.id!==selectedId);persist();reset();$("status").textContent="予定を削除しました。";});
+$("cancelBtn").addEventListener("click",reset);
+$("clearAll").addEventListener("click",()=>{if(confirm("すべての予定を削除しますか？")){events=[];persist();reset();}});
+let detailEventId=null;
+function showDetail(id){
+ const ev=events.find(x=>x.id===id);if(!ev)return;
+ detailEventId=id;
+ $("detailTitle").textContent=ev.name;
+ $("detailMeta").textContent=days[ev.day]+"曜日 · "+String(ev.start).padStart(2,"0")+":00〜"+String(ev.end).padStart(2,"0")+":00";
+ $("renameInput").value=ev.name;
+ $("renamePanel").hidden=true;$("colorPanel").hidden=true;
+ const root=$("detailColors");root.innerHTML="";
+ palette.forEach(c=>{const b=document.createElement("button");b.type="button";b.className="swatch";b.style.background=c;b.setAttribute("aria-label","この色に変更");b.addEventListener("click",()=>{const target=events.find(x=>x.id===detailEventId);if(!target)return;target.color=c;persist();$("detailBackdrop").hidden=true;});root.append(b);});
+ $("detailBackdrop").hidden=false;
+}
+$("closeDetail").addEventListener("click",()=>{$("detailBackdrop").hidden=true;});
+$("detailBackdrop").addEventListener("click",e=>{if(e.target===$("detailBackdrop"))$("detailBackdrop").hidden=true;});
+$("renameChoice").addEventListener("click",()=>{$("colorPanel").hidden=true;$("renamePanel").hidden=false;$("renameInput").focus();});
+$("saveRename").addEventListener("click",()=>{const target=events.find(x=>x.id===detailEventId);const name=$("renameInput").value.trim();if(!target||!name)return;target.name=name;persist();$("detailBackdrop").hidden=true;});
+$("colorChoice").addEventListener("click",()=>{$("renamePanel").hidden=true;$("colorPanel").hidden=false;});
+$("deleteChoice").addEventListener("click",()=>{if(!detailEventId)return;const id=detailEventId;events=events.filter(x=>x.id!==id);detailEventId=null;persist();$("detailBackdrop").hidden=true;$("status").textContent="予定を削除しました。";});
+timeOptions();load();renderColors();render();
+</script>
+</body>
+</html>
